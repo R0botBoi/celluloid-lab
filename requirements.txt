@@ -1,0 +1,10 @@
+# Tested with Python 3.14 on Windows (2026-12-11).
+qoolqit==1.4.0
+pulser==1.9.1
+emu-sv==2.11.3
+pasqal-cloud==0.25.0
+numpy>=2.0
+fastapi>=0.115
+uvicorn>=0.30
+# tests
+pytest>=8

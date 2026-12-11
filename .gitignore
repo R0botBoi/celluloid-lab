@@ -1,0 +1,8 @@
+# credentials: never commit
+.env
+# local state
+runs/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

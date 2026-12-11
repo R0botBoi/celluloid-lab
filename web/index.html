@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ce[]uloid lab</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <h1>Ce[]uloid lab</h1>
+    <p class="sub">Rydberg QCA user-testing bench · every run goes to Pasqal Cloud emulators</p>
+  </div>
+  <div class="conn" id="conn">
+    <span class="pill" id="conn-pill">checking…</span>
+    <button class="ghost" id="conn-test" type="button">Test connection</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="store" aria-selected="true">Store data</button>
+  <button role="tab" data-tab="network" aria-selected="false">Token network</button>
+  <button role="tab" data-tab="runs" aria-selected="false">Runs</button>
+  <button role="tab" data-tab="about" aria-selected="false">How it works</button>
+</nav>
+
+<main>
+<!-- ============================== STORE ============================== -->
+<section class="tab" id="tab-store">
+  <div class="layout">
+    <form class="panel form" id="store-form" autocomplete="off">
+      <h2>Store data in a register</h2>
+      <p class="hint">Your data is written into the atoms and scrambled by a QCA rule, the <b>key</b>. Pasqal Cloud
+        measures what the register looks like afterwards. Retrieve it below with the right key or a wrong one.</p>
+
+      <fieldset>
+        <legend>1 · Data</legend>
+        <div class="seg" role="radiogroup" aria-label="data kind">
+          <label><input type="radio" name="data_kind" value="text" checked> Text</label>
+          <label><input type="radio" name="data_kind" value="bits"> Bits</label>
+        </div>
+        <input type="text" name="data" id="store-data" value="Hi!" maxlength="40" aria-label="data to store">
+        <p class="meta" id="store-bits"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>2 · Register</legend>
+        <div class="row">
+          <label>Geometry
+            <select name="geom" id="store-geom">
+              <option value="ring">ring</option>
+              <option value="chain">chain</option>
+              <option value="zigzag">zigzag ladder</option>
+              <option value="square">square</option>
+            </select>
+          </label>
+          <label>Atoms
+            <select name="size" id="store-size"></select>
+          </label>
+        </div>
+        <div class="regview" id="store-reg-preview"></div>
+        <p class="meta" id="store-reg-note"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>3 · Key (QCA rule)</legend>
+        <div class="keyfields" id="store-key"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>4 · Measurement</legend>
+        <label>Shots per job <input type="number" name="shots" value="500" min="100" max="2000" step="100"></label>
+      </fieldset>
+
+      <p class="meta" id="store-plan"></p>
+      <button class="primary" type="submit" id="store-go">Store on Pasqal Cloud</button>
+      <p class="error" id="store-error" role="alert"></p>
+    </form>
+
+    <div class="results" id="store-results">
+      <div class="empty">No store run open. Fill in the form, or open one from <a href="#runs">Runs</a>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== NETWORK ============================== -->
+<section class="tab" id="tab-network" hidden>
+  <div class="layout">
+    <form class="panel form" id="net-form" autocomplete="off">
+      <h2>Connect tokens with a QCA rule</h2>
+      <p class="hint">Each token sits on one atom, in reading order. Seeds start excited. The rule evolves the register on
+        Pasqal Cloud. Shared information between the tokens' measured atoms becomes the links of a network.</p>
+
+      <fieldset>
+        <legend>1 · Tokens</legend>
+        <textarea id="net-text" rows="2" aria-label="text to tokenize">the cat sat on the warm mat near a quiet window</textarea>
+        <p class="meta">Click a token to toggle its seed (excited at the start).</p>
+        <div class="chips" id="net-chips"></div>
+        <p class="meta" id="net-count"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>2 · Layout</legend>
+        <select id="net-layout" aria-label="layout">
+          <option value="chain">chain (reading order)</option>
+          <option value="ring">ring</option>
+          <option value="zigzag">zigzag ladder (j couples to j+1 and j+2)</option>
+          <option value="grid">grid (row-major)</option>
+        </select>
+      </fieldset>
+
+      <fieldset>
+        <legend>3 · Rule</legend>
+        <div class="keyfields" id="net-key"></div>
+      </fieldset>
+
+      <fieldset>
+        <legend>4 · Measurement</legend>
+        <label>Shots <input type="number" id="net-shots" value="1000" min="200" max="2000" step="100"></label>
+        <label class="check"><input type="checkbox" id="net-exact" checked> Also compute the exact network on local
+          emu-sv (≤ 18 atoms) for comparison</label>
+      </fieldset>
+      <p class="meta" id="net-plan"></p>
+      <button class="primary" type="submit" id="net-go">Run on Pasqal Cloud</button>
+      <p class="error" id="net-error" role="alert"></p>
+    </form>
+
+    <div class="results" id="net-results">
+      <div class="empty">No network run open. Fill in the form, or open one from <a href="#runs">Runs</a>.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================== RUNS ============================== -->
+<section class="tab" id="tab-runs" hidden>
+  <div class="panel">
+    <div class="panel-head"><h2>Runs</h2><button class="ghost" id="runs-refresh" type="button">Refresh</button></div>
+    <p class="hint">Every action is saved as a run under <code id="runs-dir"></code>, with its Pasqal Cloud job ids and the raw
+      measured bitstrings. Runs keep going if you close the page; reopening the server resumes them.</p>
+    <table class="table" id="runs-table">
+      <thead><tr><th>Created</th><th>Kind</th><th>What</th><th>Status</th><th>Jobs</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ============================== ABOUT ============================== -->
+<section class="tab" id="tab-about" hidden>
+  <div class="panel prose">
+    <h2>How it works</h2>
+    <p>The physics is Project Ce[]uloid's Rydberg QCA. Atoms sit in a register with nearest-neighbour spacing 1, so the
+      van der Waals interaction is V<sub>NN</sub> = 1. A global laser drives them with Rabi frequency Ω and detuning Δ:</p>
+    <p class="eq">H = Ω/2 Σ X<sub>i</sub> − Δ Σ n<sub>i</sub> + Σ<sub>i&lt;j</sub> n<sub>i</sub>n<sub>j</sub> / r<sub>ij</sub><sup>6</sup></p>
+    <p>One QCA step is a time π/Ω. A <b>rule</b> is a choice of (Ω, Δ) in units of V<sub>NN</sub>. The five presets are
+      the P1 rule set. Every run is compiled with QoolQit and Pulser and sent to Pasqal Cloud's emu-sv, an exact
+      state-vector emulator. The page shows only what comes back from the cloud, plus the exact cross-checks, which are
+      always labelled.</p>
+    <h3>Store and retrieve</h3>
+    <ul>
+      <li><b>Store.</b> Each block of N bits is loaded as |x⟩ and evolved by the key rule for s steps. The cloud measures
+        the register after every step: that is all a reader without the key gets. The cloud returns measurements, never
+        states, so the same evolution also runs on local emu-sv to hold the quantum state between store and retrieve.
+        The cloud shots are checked against that state with a linear cross-entropy test.</li>
+      <li><b>Exact retrieval.</b> The key holder needs U(−t). A Rydberg array cannot run time backwards. Because H is
+        real, though, running the key rule forward on the complex conjugate of the stored state is exactly the
+        backwards evolution. That conjugated state is sent to the cloud as the job's starting state. This is the
+        emulator, or gate-based, reversal of the roadmap. Pasqal Cloud accepts such a state for at most 11 atoms.</li>
+      <li><b>Native echo.</b> This is what the hardware itself can do. One job runs forward with the store rule, then
+        applies a π-phase pulse with a reflected detuning. It reverses only near a facilitation resonance; the
+        "reversible" rule gets back about 0.5–0.75.</li>
+      <li><b>Damage and drift.</b> Flip atoms of the stored state, or move every atom by a random amount between storing
+        and retrieving.</li>
+    </ul>
+    <h3>Token networks</h3>
+    <ul>
+      <li>Tokens sit on atoms in reading order. Seeds start excited. The register evolves for s steps under a rule and is
+        measured after every step.</li>
+      <li>A <b>link</b> is the mutual information between two tokens' measured bits, bias-corrected. It is kept only if
+        it beats the 99th percentile of a shuffle null built from the same shots. Its colour gives the sign of the
+        correlation: blue means the tokens fire together, red means they exclude each other.</li>
+      <li>Clustering and disparity are the network measures of Hillberry et al. (2021), the "Goldilocks" QCA paper,
+        applied here to the measured network. The exact layer adds the quantum Rényi-2 network those papers use.</li>
+      <li>An <b>influence probe</b> flips one token's seed and reruns the evolution. Tokens whose activation moves by
+        3σ or more are inside its reach.</li>
+    </ul>
+  </div>
+</section>
+</main>
+
+<div class="tooltip" id="tooltip" role="status" hidden></div>
+<script type="module" src="/static/app.js"></script>
+</body>
+</html>
