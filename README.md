@@ -32,8 +32,8 @@ copy .env.example .env          # then put your Pasqal Cloud username, password 
 .venv\Scripts\python.exe -X utf8 -m celluloid_lab
 ```
 
-On macOS / Linux use `.venv/bin/python` and `cp`. Then open <http://127.0.0.1:8765>. "Test connection" (top right)
-logs in to Pasqal Cloud without submitting anything.
+On macOS / Linux use `.venv/bin/python` and `cp`. Then open <http://127.0.0.1:8765> (tested in Chrome and Edge).
+"Test connection" (top right) logs in to Pasqal Cloud without submitting anything.
 
 - Settings: `CELLULOID_LAB_PORT` (default 8765), `CELLULOID_LAB_HOST` (default 127.0.0.1, do not expose it: anyone
   who can reach it spends your cloud credits), `CELLULOID_LAB_RUNS` (default `./runs`), `CELLULOID_LAB_THREADS`

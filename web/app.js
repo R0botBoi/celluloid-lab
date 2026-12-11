@@ -95,20 +95,28 @@ function niceTicks(lo, hi, n = 4) {
   return out;
 }
 
+function tickFmt(ticks) {
+  const step = ticks.length > 1 ? ticks[1] - ticks[0] : 1;
+  let d = 0;
+  while (d < 6 && Math.abs(Math.round(step * 10 ** d) - step * 10 ** d) > 1e-6) d++;
+  return (v) => Number(v).toFixed(d);
+}
+
 // Line chart with crosshair + one tooltip listing every series. xs: labels (strings or numbers).
-function lineChart({ title, sub, xs, series, yMin, yMax, yFmt = (v) => f(v, 2), xTitle }) {
+function lineChart({ title, sub, xs, series, yMin, yMax, yFmt = null, xTitle }) {
   const W = 320, H = 180, L = 42, R = 12, T = 10, B = 34;
   const vals = series.flatMap((s) => s.values.filter((v) => v !== null && v !== undefined));
   let lo = yMin ?? Math.min(0, ...vals), hi = yMax ?? Math.max(...vals, lo + 1e-6);
   if (yMax === undefined) hi = hi + (hi - lo) * 0.08;
   const ticks = niceTicks(lo, hi);
+  const tickF = yFmt || tickFmt(ticks), valF = yFmt || ((v) => f(v, 3));
   hi = Math.max(hi, ticks[ticks.length - 1]);
   const X = (i) => L + (xs.length === 1 ? (W - L - R) / 2 : (i * (W - L - R)) / (xs.length - 1));
   const Y = (v) => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title });
   for (const t of ticks) {
     svg("line", { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: css("--grid"), "stroke-width": 1 }, root);
-    svg("text", { x: L - 6, y: Y(t) + 4, "text-anchor": "end", "font-size": 10, fill: css("--text-2"), text: yFmt(t) }, root);
+    svg("text", { x: L - 6, y: Y(t) + 4, "text-anchor": "end", "font-size": 10, fill: css("--text-2"), text: tickF(t) }, root);
   }
   svg("line", { x1: L, x2: W - R, y1: Y(lo), y2: Y(lo), stroke: css("--axis"), "stroke-width": 1 }, root);
   const every = Math.ceil(xs.length / 8);
@@ -142,24 +150,25 @@ function lineChart({ title, sub, xs, series, yMin, yMax, yFmt = (v) => f(v, 2), 
   hit.addEventListener("pointermove", (evt) => {
     const i = pick(evt);
     cross.setAttribute("x1", X(i)); cross.setAttribute("x2", X(i)); cross.setAttribute("visibility", "visible");
-    showTip(evt, `${xTitle ? xTitle + " " : ""}${xs[i]}`, series.map((s) => ({ value: s.values[i] == null ? "–" : yFmt(s.values[i]), name: s.name, color: s.color })));
+    showTip(evt, `${xTitle ? xTitle + " " : ""}${xs[i]}`, series.map((s) => ({ value: s.values[i] == null ? "–" : valF(s.values[i]), name: s.name, color: s.color })));
   });
   hit.addEventListener("pointerleave", () => { cross.setAttribute("visibility", "hidden"); hideTip(); });
   const box = h("div", { class: "chart" }, h("div", { class: "ctitle", text: title }), sub ? h("div", { class: "csub", text: sub }) : null);
   if (series.length > 1) box.append(legend(series.map((s) => ({ name: s.name, color: s.color, kind: "line", dash: s.dash }))));
   box.append(root);
-  box.append(dataTable(["", ...series.map((s) => s.name)], xs.map((x, i) => [x, ...series.map((s) => s.values[i] == null ? "–" : yFmt(s.values[i]))]), "Table view"));
+  box.append(dataTable(["", ...series.map((s) => s.name)], xs.map((x, i) => [x, ...series.map((s) => s.values[i] == null ? "–" : valF(s.values[i]))]), "Table view"));
   return box;
 }
 
 // Column chart; bars from series[0], optional dot overlay from series[1]. Negative values grow down from zero.
-function columnChart({ title, sub, labels, bars, dots, yMin, yMax, yFmt = (v) => f(v, 2), colorFn, marks }) {
+function columnChart({ title, sub, labels, bars, dots, yMin, yMax, yFmt = null, colorFn, marks }) {
   const n = labels.length;
-  const W = Math.max(420, 46 * n + 60), H = 220, L = 42, R = 10, T = 12, B = 64;
+  const W = Math.max(440, 46 * n + 80), H = 220, L = 62, R = 10, T = 12, B = 64;
   const vals = [...bars.values, ...(dots ? dots.values : [])].filter((v) => v !== null && v !== undefined);
   let lo = yMin ?? Math.min(0, ...vals), hi = yMax ?? Math.max(0, ...vals);
   if (hi - lo < 1e-9) hi = lo + 1;
   const ticks = niceTicks(lo, hi);
+  const tickF = yFmt || tickFmt(ticks), valF = yFmt || ((v) => f(v, 3));
   lo = Math.min(lo, ticks[0]); hi = Math.max(hi, ticks[ticks.length - 1]);
   const band = (W - L - R) / n;
   const bw = Math.min(24, band * 0.62);
@@ -168,7 +177,7 @@ function columnChart({ title, sub, labels, bars, dots, yMin, yMax, yFmt = (v) =>
   const root = svg("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": title, style: `width:${W}px;max-width:none` });
   for (const t of ticks) {
     svg("line", { x1: L, x2: W - R, y1: Y(t), y2: Y(t), stroke: css("--grid"), "stroke-width": 1 }, root);
-    svg("text", { x: L - 6, y: Y(t) + 4, "text-anchor": "end", "font-size": 10, fill: css("--text-2"), text: yFmt(t) }, root);
+    svg("text", { x: L - 6, y: Y(t) + 4, "text-anchor": "end", "font-size": 10, fill: css("--text-2"), text: tickF(t) }, root);
   }
   const y0 = Y(Math.max(lo, Math.min(0, hi)));
   labels.forEach((lab, i) => {
@@ -193,8 +202,8 @@ function columnChart({ title, sub, labels, bars, dots, yMin, yMax, yFmt = (v) =>
     tx.setAttribute("dx", "4");
     const hit = svg("rect", { x: X(i) - band / 2, y: T, width: band, height: H - T - B, fill: "transparent" }, root);
     hit.addEventListener("pointermove", (evt) => {
-      const rows = [{ value: v == null ? "–" : yFmt(v), name: bars.name, color }];
-      if (dots) rows.push({ value: dots.values[i] == null ? "–" : yFmt(dots.values[i]), name: dots.name, color: dots.color });
+      const rows = [{ value: v == null ? "–" : valF(v), name: bars.name, color }];
+      if (dots) rows.push({ value: dots.values[i] == null ? "–" : valF(dots.values[i]), name: dots.name, color: dots.color });
       showTip(evt, lab, rows);
     });
     hit.addEventListener("pointerleave", hideTip);
@@ -204,7 +213,7 @@ function columnChart({ title, sub, labels, bars, dots, yMin, yMax, yFmt = (v) =>
   if (dots) box.append(legend([{ name: bars.name, color: bars.color, kind: "rect" }, { name: dots.name, color: dots.color, kind: "dot" }]));
   box.append(h("div", { style: "overflow-x:auto" }, root));
   const head = ["", bars.name, ...(dots ? [dots.name] : [])];
-  box.append(dataTable(head, labels.map((l, i) => [l, bars.values[i] == null ? "–" : yFmt(bars.values[i]), ...(dots ? [dots.values[i] == null ? "–" : yFmt(dots.values[i])] : [])]), "Table view"));
+  box.append(dataTable(head, labels.map((l, i) => [l, bars.values[i] == null ? "–" : valF(bars.values[i]), ...(dots ? [dots.values[i] == null ? "–" : valF(dots.values[i])] : [])]), "Table view"));
   return box;
 }
 
@@ -648,12 +657,12 @@ function drawNetwork(run, k, source, probe) {
   const st = run.results.steps[k];
   const act = source === "cloud" ? st.activation : run.summary.exact[k].activation;
   const edges = edgesFor(run, k, source);
-  const W = 900, pad = 40;
+  const W = 900, pad = layout === "ring" ? 90 : 40;
   const pts = reg.coords;
   const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
   const minx = Math.min(...xs), maxx = Math.max(...xs), miny = Math.min(...ys), maxy = Math.max(...ys);
   const flat = maxy - miny < 1;
-  const sc = Math.min((W - 2 * pad) / Math.max(maxx - minx, 1), flat ? 80 : 420 / Math.max(maxy - miny, 1));
+  const sc = Math.min((W - 2 * pad) / Math.max(maxx - minx, 1), flat ? (layout === "zigzag" ? 160 : 80) : 420 / Math.max(maxy - miny, 1));
   const arcRoom = flat ? Math.min(220, ((maxx - minx) * sc) / 3) : 30;
   const H = (maxy - miny) * sc + arcRoom + pad + 46;
   const P = (p) => [pad + (p[0] - minx) * sc + ((W - 2 * pad) - (maxx - minx) * sc) / 2, pad + arcRoom + (p[1] - miny) * sc];
@@ -664,7 +673,7 @@ function drawNetwork(run, k, source, probe) {
     svg("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: css("--grid"), "stroke-width": 1 }, root);
   }
   const wmax = Math.max(1e-9, ...edges.map((e) => e.w));
-  let top = Math.min(...pts.map((p) => P(p)[1])) - 24;
+  let top = Math.min(...pts.map((p) => P(p)[1])) - 42;
   for (const e of [...edges].sort((a, b) => a.w - b.w)) {
     const a = P(pts[e.i]), b = P(pts[e.j]);
     const dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
@@ -690,6 +699,7 @@ function drawNetwork(run, k, source, probe) {
   }
   const reached = probe ? new Set(probe.reached) : new Set();
   const many = tokens.length > 12 && flat;
+  const ringC = [xs.reduce((a, b) => a + b, 0) / xs.length, ys.reduce((a, b) => a + b, 0) / ys.length];
   pts.forEach((p, i) => {
     const [cx, cy] = P(p);
     const g = svg("g", { tabindex: 0, style: "cursor:pointer" }, root);
@@ -697,9 +707,15 @@ function drawNetwork(run, k, source, probe) {
     if (probe && probe.token === i) svg("circle", { cx, cy, r: 17, fill: "none", stroke: css("--text"), "stroke-width": 2, "stroke-dasharray": "3 3" }, g);
     svg("circle", { cx, cy, r: 11, fill: seqColor(act[i]), stroke: run.summary.seeds[i] ? css("--text") : css("--axis"), "stroke-width": run.summary.seeds[i] ? 2.5 : 1 }, g);
     if (state.net.selected === i) svg("circle", { cx, cy, r: 14, fill: "none", stroke: css("--series-1"), "stroke-width": 2 }, g);
-    const ly = cy + 31;
-    const t = svg("text", { x: cx, y: ly, "text-anchor": many ? "end" : "middle", text: tokens[i] }, g);
-    if (many) t.setAttribute("transform", `rotate(-35 ${cx} ${ly})`);
+    let lx = cx, ly = cy + 31, anchor = many ? "end" : "middle", rot = many;
+    if (layout === "zigzag" && p[1] < miny + 0.1) { ly = cy - 22; anchor = many ? "start" : "middle"; }
+    if (layout === "ring") {
+      const ux = p[0] - ringC[0], uy = p[1] - ringC[1], un = Math.hypot(ux, uy) || 1;
+      lx = cx + (ux / un) * 24; ly = cy + (uy / un) * 24 + 4;
+      anchor = ux / un > 0.3 ? "start" : ux / un < -0.3 ? "end" : "middle"; rot = false;
+    }
+    const t = svg("text", { x: lx, y: ly, "text-anchor": anchor, text: tokens[i] }, g);
+    if (rot) t.setAttribute("transform", `rotate(-35 ${lx} ${ly})`);
     g.addEventListener("pointermove", (evt) => showTip(evt, `${i}: ${tokens[i]}${run.summary.seeds[i] ? " (seed)" : ""}`, [
       { value: f(act[i], 3), name: source === "cloud" ? "activation (cloud)" : "activation (exact)" },
       ...(source === "cloud" ? [{ value: `± ${f(st.activation_err[i], 3)}`, name: "shot noise" }] : []),
@@ -755,7 +771,7 @@ function networkResults(run) {
   panel.append(h("h3", { text: "Across steps" }), h("div", { class: "charts" },
     lineChart({ title: "Total mutual information (bit)", xs, xTitle: "step", yMin: 0, series: ser((x) => x.measures.total_mi, (e) => e.measures_classical.total_mi) }),
     lineChart({ title: "Mean reach of links (tokens)", xs, xTitle: "step", yMin: 0, series: ser((x) => x.measures.mean_reach, (e) => e.measures_classical.mean_reach) }),
-    lineChart({ title: "Links", xs, xTitle: "step", yMin: 0, yFmt: (v) => f(v, 0), series: [{ name: "Pasqal Cloud", values: steps.map((x) => x.measures.links), color: css("--series-1") }] }),
+    lineChart({ title: "Links", xs, xTitle: "step", yMin: 0, series: [{ name: "Pasqal Cloud", values: steps.map((x) => x.measures.links), color: css("--series-1") }] }),
     lineChart({ title: "Clustering C", xs, xTitle: "step", yMin: 0, series: ser((x) => x.measures.clustering, (e) => e.measures_classical.clustering) })));
   // probe controls
   const sel = state.net.selected;
@@ -770,8 +786,9 @@ function networkResults(run) {
   return panel;
 }
 
-function probeRange(row) {
-  const m = Math.max(0.05, ...row.delta.map(Math.abs), ...(row.exact_delta || []).map(Math.abs));
+function probeRange(row, tok) {
+  const others = (a) => (a || []).filter((_, i) => i !== tok).map(Math.abs);
+  const m = Math.max(0.05, ...others(row.delta), ...others(row.exact_delta));
   return Math.ceil(m * 1.15 * 20) / 20;
 }
 
@@ -792,12 +809,14 @@ async function loadProbes() {
     const k = Math.min(state.net.step ?? pr.results.steps.length - 1, pr.results.steps.length - 1);
     const row = pr.results.steps[k];
     const tokens = run.params.tokens;
+    const tok = pr.results.token;
+    const masked = (a) => a && a.map((v, i) => (i === tok ? null : v));
     parts.push(h("p", { class: "meta", text: `Step ${k + 1}: tokens reached at ≥ 3σ: ${row.reached.length ? row.reached.map((i) => tokens[i]).join(", ") : "none"}. Rings in the graph above mark them.` }),
-      columnChart({ title: `Change in activation at step ${k + 1} after flipping “${tokens[pr.results.token]}”`, sub: "probe minus base run, both on Pasqal Cloud; dots: exact change",
-        labels: tokens.map((t, i) => `${i} ${t}`), yMin: -probeRange(row), yMax: probeRange(row), yFmt: (v) => f(v, 2),
-        bars: { name: "Δ activation (cloud)", values: row.delta, color: css("--pos") }, colorFn: (v) => (v >= 0 ? css("--pos") : css("--neg")),
-        dots: row.exact_delta ? { name: "Δ exact (local emu-sv)", values: row.exact_delta, color: css("--series-2") } : null,
-        marks: row.z.map((z, i) => (Math.abs(z) >= 3 && i !== pr.results.token ? "●" : "")) }));
+      columnChart({ title: `Change in activation at step ${k + 1} after flipping “${tokens[pr.results.token]}”`, sub: "probe minus base run, both on Pasqal Cloud. Blue bar: more excited, red bar: less. Dots: exact change. ● = moved by ≥ 3σ. The flipped token itself is left out.",
+        labels: tokens.map((t, i) => `${i} ${t}`), yMin: -probeRange(row, tok), yMax: probeRange(row, tok),
+        bars: { name: "Δ activation (cloud)", values: masked(row.delta), color: css("--pos") }, colorFn: (v) => (v >= 0 ? css("--pos") : css("--neg")),
+        dots: row.exact_delta ? { name: "Δ exact (local emu-sv)", values: masked(row.exact_delta), color: css("--series-2") } : null,
+        marks: row.z.map((z, i) => (i === tok ? "flipped" : Math.abs(z) >= 3 ? "●" : "")) }));
   }
   holder.replaceChildren(...parts);
   if (changed && pr.results) renderNetwork();
