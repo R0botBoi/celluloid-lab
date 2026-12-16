@@ -24,7 +24,7 @@ account.
 Needs Python 3.11 or newer (tested on 3.14) and a Pasqal Cloud account with emulator access.
 
 ```powershell
-git clone <this repo> celluloid-lab
+git clone https://github.com/R0botBoi/celluloid-lab.git
 cd celluloid-lab
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
@@ -97,6 +97,14 @@ API (all JSON): `GET /api/config`, `POST /api/connection`, `GET /api/preview`, `
 ## Background
 
 Project Ce[]uloid: *Rydberg Generative QCA, Technical Roadmap & Protocol* (2026-12-06). The rule set is the P1 result
-(`P1_REPORT.md` in the research code): goldilocks (0.1, 1), scrambler (0.7, 1.25), edge (1, 1.75), reversible
-(0.15, 2) and pxp (0.2, 0) in (Ω/V_NN, Δ/V_NN). Edge is the recommended storage rule; reversible is the only rule
-whose hardware π-phase echo survives to 25 atoms.
+(`P1_REPORT.md` in the project's research code, which is not part of this repository): goldilocks (0.1, 1),
+scrambler (0.7, 1.25), edge (1, 1.75), reversible (0.15, 2) and pxp (0.2, 0) in (Ω/V_NN, Δ/V_NN). Edge is the
+recommended storage rule; reversible is the only rule whose hardware π-phase echo survives to 25 atoms.
+
+## License
+
+MIT: see [LICENSE](LICENSE). The lab only lists its dependencies in `requirements.txt` and bundles none of them;
+each keeps its own license when you install it. Pulser and pasqal-cloud are Apache 2.0. QoolQit and emu-sv are
+under Pasqal's MIT-derived open-source license.
+
+Running the lab uses your own Pasqal Cloud account, under Pasqal's terms of service.
