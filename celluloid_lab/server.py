@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, cloud, network, physics, storage
-from .runs import RunStore, Worker
+from .runs import POLL_GIVE_UP_SECONDS, RunStore, Worker
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "web"
@@ -74,6 +74,7 @@ def config():
         cloud_state_max_atoms=physics.CLOUD_STATE_MAX_ATOMS, local_exact_max_atoms=physics.LOCAL_EXACT_MAX_ATOMS,
         max_atoms=physics.MAX_ATOMS, max_blocks=storage.MAX_BLOCKS, layouts=network.LAYOUTS,
         credentials_missing=cloud.missing_credentials(), runs_dir=str(cloud.RUNS_DIR),
+        poll_give_up_minutes=round(POLL_GIVE_UP_SECONDS / 60),
     )
 
 

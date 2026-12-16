@@ -314,10 +314,18 @@ function statusCard(run) {
   const jobs = run.jobs && run.jobs.length ? h("div", { class: "jobs" }, run.jobs.map((j) => h("div", {},
     `job ${j.n} · ${j.spec.label} · `, h("b", { text: j.status }), j.job_id ? " · " : "", j.job_id ? h("code", { text: j.job_id }) : null,
     j.duration_ns ? ` · ${j.duration_ns} ns sequence` : ""))) : null;
+  const clock = (ts) => new Date(ts * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const troubled = isActive(run) ? (run.jobs || []).filter((j) => j.poll_error || j.submit_error) : [];
+  const trouble = troubled.length ? h("div", { class: "callout warn", role: "status" }, troubled.map((j) => h("div", {
+    title: j.poll_error || j.submit_error,
+    text: j.poll_error
+      ? `Job ${j.n}: Pasqal Cloud has not answered since ${clock(j.poll_failing_since)} (${j.poll_errors} failed status request${j.poll_errors > 1 ? "s" : ""}). The lab keeps retrying; the run fails after ${state.config.poll_give_up_minutes} min without an answer. The job itself keeps running on the cloud.`
+      : `Job ${j.n} could not be sent yet (attempt ${j.submit_attempts}). Next try at ${clock(j.next_submit)}.`,
+  }))) : null;
   const card = h("div", { class: "panel" },
     h("div", { class: "status-head" }, h("span", { class: "status-title", text: run.title || run.id }),
       h("span", {}, h("span", { class: `badge ${run.status}`, text: run.status }), " ", h("small", { class: "meta", text: run.id }))),
-    stages, jobs,
+    stages, jobs, trouble,
     run.error ? h("p", { class: "error", text: run.error }) : null,
     h("details", { class: "log" }, h("summary", { text: `log (${run.log.length})` }),
       h("ol", {}, run.log.map(([t, m]) => h("li", {}, h("span", { text: `${when(t)} ` }), m)))));

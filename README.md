@@ -60,6 +60,19 @@ Limits, each with its reason:
 - The lab checks every returned job: if the shot count or evaluation times differ from what was asked, the cloud did
   not apply the configuration and the result is discarded with an error. This has happened (see PROTOCOL).
 
+When Pasqal Cloud is briefly unreachable, a run waits rather than failing, and the page says so:
+
+- A failed status request is retried with backoff (12 s doubling to 2 min). The run fails only after 20 minutes
+  without an answer about one of its jobs, or at once if the cloud refuses the request (HTTP 4xx).
+- Every job's configuration size is checked before any job of the run is sent, so a run is never left half sent
+  because of its size.
+- Each job id is saved the moment the job is submitted. A submission that fails on the network is retried up to
+  4 times (after 15 s, 1 min, 3 min). A job that reached the cloud job log (`runs/cloud_jobs.jsonl`) but not its run
+  record, because the server stopped or a slow submission completed late, is re-attached rather than sent again.
+- A run that fails or is cancelled asks the cloud to cancel its unfinished jobs.
+- Every cloud call has a deadline (`CELLULOID_LAB_CLOUD_TIMEOUT`, default 240 s), so a stalled connection cannot
+  freeze the lab.
+
 ## Verified on 2026-12-11 (all on Pasqal Cloud emu-sv)
 
 | Run | Result |
